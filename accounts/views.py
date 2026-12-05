@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 
 from drills.analytics import public_profile_stats
 
-from .forms import DeleteAccountForm, PrivacyForm
+from .forms import DeleteAccountForm, ProfileForm, SettingsForm
 from .models import User
 
 
@@ -20,8 +20,19 @@ def profile(request, username):
 
 
 @login_required
+def welcome(request):
+    """Shown right after sign-up (and linked from the home page until a name is set)."""
+    form = ProfileForm(request.POST if request.method == "POST" else None, instance=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"Welcome to QuantMath, {request.user.first_name}!")
+        return redirect("home")
+    return render(request, "accounts/welcome.html", {"form": form})
+
+
+@login_required
 def settings_view(request):
-    form = PrivacyForm(request.POST if request.method == "POST" else None, instance=request.user)
+    form = SettingsForm(request.POST if request.method == "POST" else None, instance=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Settings saved.")
@@ -34,7 +45,8 @@ def settings_view(request):
 def delete_account(request):
     form = DeleteAccountForm(request.POST, user=request.user)
     if not form.is_valid():
-        return render(request, "accounts/settings.html", {"form": PrivacyForm(instance=request.user), "delete_form": form}, status=400)
+        return render(request, "accounts/settings.html",
+                      {"form": SettingsForm(instance=request.user), "delete_form": form}, status=400)
     user = request.user
     logout(request)
     user.delete()  # cascades to sessions and attempts

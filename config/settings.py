@@ -116,7 +116,12 @@ LOGIN_REDIRECT_URL = "home"
 ACCOUNT_LOGOUT_REDIRECT_URL = "home"
 ACCOUNT_LOGIN_METHODS = {"username", "email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*", "password2*"]
-ACCOUNT_EMAIL_VERIFICATION = os.getenv("ACCOUNT_EMAIL_VERIFICATION", "optional")  # "mandatory" once email works
+ACCOUNT_SIGNUP_FORM_CLASS = "accounts.forms.SignupExtraForm"   # adds first and last name
+ACCOUNT_SIGNUP_REDIRECT_URL = "/welcome/"                       # then a short "about you" page
+# Only send verification emails once an email provider is configured (see DEPLOY.md step 4).
+_email_ready = os.getenv("EMAIL_API", "").lower() in ("brevo", "resend") or bool(os.getenv("EMAIL_HOST"))
+ACCOUNT_EMAIL_VERIFICATION = os.getenv("ACCOUNT_EMAIL_VERIFICATION", "optional" if _email_ready else "none")
+ACCOUNT_USER_DISPLAY = lambda user: user.display_name  # noqa: E731  name in "Signed in as …" messages
 ACCOUNT_UNIQUE_EMAIL = True
 ACCOUNT_LOGOUT_ON_GET = False
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https" if not DEBUG else "http"

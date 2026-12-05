@@ -119,9 +119,12 @@ class FlowTests(TestCase):
         self.client.logout()
         self.assertContains(self.client.get(reverse("home")), "Create a free account")
         r = self.client.post(reverse("account_signup"), {"username": "newbie", "email": "n@example.com",
+                                                         "first_name": "Nia", "last_name": "Ray",
                                                          "password1": "Str0ng-pass-word", "password2": "Str0ng-pass-word"})
         self.assertEqual(r.status_code, 302)
-        self.assertTrue(User.objects.filter(username="newbie").exists())
+        self.assertEqual(r["Location"], "/welcome/")
+        u = User.objects.get(username="newbie")
+        self.assertEqual((u.first_name, u.last_name), ("Nia", "Ray"))
 
 
 # ---------------------------------------------------------------- Phase 2
@@ -747,9 +750,10 @@ class ProfileAndSettingsTests(TestCase):
     def test_settings_toggle_and_delete(self):
         self.client.force_login(self.u)
         self.assertContains(self.client.get(reverse("settings")), "Delete account")
-        self.client.post(reverse("settings"), {})            # unchecked → private
+        self.client.post(reverse("settings"), {"first_name": "Dana"})   # public_profile unchecked → private
         self.u.refresh_from_db()
         self.assertFalse(self.u.public_profile)
+        self.assertEqual(self.u.first_name, "Dana")
         bad = self.client.post(reverse("delete_account"), {"confirm": "wrong"})
         self.assertEqual(bad.status_code, 400)
         self.client.post(reverse("delete_account"), {"confirm": "dana"})
@@ -834,3 +838,61 @@ class ProductionSettingsTests(TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("False True", r.stdout)
         self.assertIn("quantmath.onrender.com", r.stdout)
+
+
+# ---------------------------------------------------------------- names & profile details
+
+class NameAndProfileTests(TestCase):
+    def setUp(self):
+        self.u = User.objects.create_user("ani2026", "ani@example.com", "pass-12345-word")
+
+    def test_display_rules(self):
+        self.assertEqual(self.u.display_name, "ani2026")
+        self.assertTrue(self.u.needs_profile)
+        self.u.first_name, self.u.last_name = "Aniket", "Biswas"
+        self.assertEqual(self.u.display_name, "Aniket Biswas")
+        self.assertEqual(self.u.public_name, "Aniket Biswas")
+        self.u.show_real_name = False
+        self.assertEqual(self.u.public_name, "ani2026")
+        self.assertEqual(self.u.display_name, "Aniket Biswas")   # you always see your own name
+
+    def test_home_prompts_for_name_then_shows_it(self):
+        self.client.force_login(self.u)
+        home = self.client.get(reverse("home"))
+        self.assertContains(home, "Complete profile")
+        r = self.client.post(reverse("welcome"), {"first_name": "Aniket", "last_name": "Biswas", "target_role": "trader",
+                                                  "organisation": "MIT Manipal", "graduation_year": 2027,
+                                                  "country": "India", "show_real_name": "on"})
+        self.assertEqual(r.status_code, 302)
+        home = self.client.get(reverse("home"))
+        self.assertNotContains(home, "Complete profile")
+        self.assertContains(home, "Ready for today's reps, Aniket?")
+        self.assertContains(home, "Aniket Biswas")          # nav
+        profile = self.client.get(reverse("profile", args=["ani2026"]))
+        self.assertContains(profile, "MIT Manipal")
+        self.assertContains(profile, "class of 2027")
+
+    def test_welcome_validation(self):
+        self.client.force_login(self.u)
+        r = self.client.post(reverse("welcome"), {"first_name": "", "graduation_year": 1800})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "This field is required")
+        self.assertContains(r, "Enter a year between 1950")
+
+    def test_leaderboard_uses_public_name(self):
+        self.u.first_name, self.u.last_name = "Aniket", "Biswas"
+        self.u.save()
+        _session(self.u, leaderboards.BY_KEY["sprint"][3], 40)
+        r = self.client.get(reverse("leaderboard") + "?board=sprint&period=week")
+        self.assertContains(r, "Aniket Biswas")
+        self.assertContains(r, "@ani2026")
+        self.u.show_real_name = False
+        self.u.save()
+        r = self.client.get(reverse("leaderboard") + "?board=sprint&period=week")
+        self.assertNotContains(r, "Aniket Biswas")
+        self.assertContains(r, "ani2026")
+
+    def test_signup_page_asks_for_name(self):
+        r = self.client.get(reverse("account_signup"))
+        self.assertContains(r, 'name="first_name"')
+        self.assertContains(r, 'name="last_name"')

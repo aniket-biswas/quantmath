@@ -9,6 +9,8 @@ from datetime import timedelta
 from django.db.models import Count, Max
 from django.utils import timezone
 
+from accounts.models import public_name_from_values
+
 from .models import DrillSession
 
 BOARDS = [
@@ -40,11 +42,15 @@ def _base(variant, period):
 
 def rows(key, period="week", limit=50):
     variant = BY_KEY[key][3]
-    return list(
-        _base(variant, period).values("user__username")
+    out = list(
+        _base(variant, period).values("user__username", "user__first_name", "user__last_name", "user__show_real_name")
         .annotate(best=Max("score"), runs=Count("id"))
         .order_by("-best", "user__username")[:limit]
     )
+    for r in out:
+        r["name"] = public_name_from_values(r["user__username"], r["user__first_name"], r["user__last_name"],
+                                            r["user__show_real_name"])
+    return out
 
 
 def rank_of(user, key, period="week"):

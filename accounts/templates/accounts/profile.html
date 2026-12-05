@@ -1,14 +1,21 @@
 {% extends "base.html" %}
-{% block title %}{{ person.username }}{% endblock %}
+{% block title %}{% if is_me %}{{ person.display_name }}{% else %}{{ person.public_name }}{% endif %}{% endblock %}
 {% block content %}
 <div class="page">
   <section style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px">
     <div>
       <p class="label">Player</p>
-      <h1 style="font-size:36px;margin-top:6px">{{ person.username }}</h1>
+      <h1 style="font-size:36px;margin-top:6px">{% if is_me %}{{ person.display_name }}{% else %}{{ person.public_name }}{% endif %}</h1>
+      <p class="muted" style="margin:4px 0 0">
+        <span class="mono">@{{ person.username }}</span>
+        {% if person.get_target_role_display and person.target_role %} · {{ person.get_target_role_display }}{% endif %}
+        {% if person.organisation %} · {{ person.organisation }}{% endif %}
+        {% if person.graduation_year %} · class of {{ person.graduation_year }}{% endif %}
+        {% if person.country %} · {{ person.country }}{% endif %}
+      </p>
       <p class="muted" style="margin:4px 0 0">Practising since {{ person.date_joined|date:"M Y" }}{% if not person.public_profile %} · <span class="accent">private profile (only you can see this)</span>{% endif %}</p>
     </div>
-    {% if is_me %}<a class="btn" href="{% url 'settings' %}">Settings</a>{% endif %}
+    {% if is_me %}<a class="btn" href="{% url 'settings' %}">Edit profile</a>{% endif %}
   </section>
 
   <section class="grid">

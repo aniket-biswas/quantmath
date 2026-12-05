@@ -1,0 +1,13 @@
+{% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 16px">
+  <div class="field">{{ form.first_name.label_tag }}{{ form.first_name }}{{ form.first_name.errors }}</div>
+  <div class="field">{{ form.last_name.label_tag }}{{ form.last_name }}{{ form.last_name.errors }}</div>
+  <div class="field">{{ form.target_role.label_tag }}{{ form.target_role }}{{ form.target_role.errors }}</div>
+  <div class="field">{{ form.organisation.label_tag }}{{ form.organisation }}{{ form.organisation.errors }}</div>
+  <div class="field">{{ form.graduation_year.label_tag }}{{ form.graduation_year }}{{ form.graduation_year.errors }}</div>
+  <div class="field">{{ form.country.label_tag }}{{ form.country }}{{ form.country.errors }}</div>
+</div>
+<label class="choice" style="display:inline-block;margin:4px 0 18px">
+  <input type="checkbox" name="show_real_name" {% if form.show_real_name.value %}checked{% endif %}>
+  <span>{{ form.show_real_name.label }}</span>
+</label>

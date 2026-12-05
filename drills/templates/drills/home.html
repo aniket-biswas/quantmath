@@ -3,10 +3,16 @@
 {% block title %}Home{% endblock %}
 {% block content %}
 <div class="page">
+  {% if user.needs_profile %}
+  <div class="card hl" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-color:var(--accent)">
+    <span><b>Add your name.</b> <span class="muted">It shows on your dashboard and, if you like, on leaderboards instead of your username.</span></span>
+    <a class="btn primary" href="{% url 'welcome' %}">Complete profile</a>
+  </div>
+  {% endif %}
   <section class="row" style="align-items:stretch">
     <div style="flex:999 1 420px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:10px">
       <p class="label">{% now "D · d M" %}{% if d.streak %} · {{ d.streak }} day streak{% endif %}</p>
-      <h1 style="font-size:38px">Ready for today's reps, {{ user.username }}?</h1>
+      <h1 style="font-size:38px">Ready for today's reps, {{ user.first_name|default:user.username }}?</h1>
       <p class="muted">Two minutes of speed math, every day. Short daily sessions beat long weekend ones.</p>
     </div>
     <div class="card hl" style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:10px">

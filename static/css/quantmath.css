@@ -181,3 +181,4 @@ td.num, th.num { text-align: right; font-family: var(--mono); }
 .keypad button.go { background: var(--accent); border-color: var(--accent); color: #0B0D10; }
 .allauth form p:has(input[type=checkbox]) { flex-direction: row; align-items: center; gap: 8px; }
 @media (pointer: coarse) { .play .hints { display: none; } }
+.field select { background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 8px; color: var(--text); padding: 11px 12px; font: 15px var(--sans); }
