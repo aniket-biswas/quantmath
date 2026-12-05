@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load qm %}
+{% block title %}History{% endblock %}
+{% block content %}
+<div class="page">
+  <div>
+    <p class="label">All sessions</p>
+    <h1 style="font-size:34px;margin-top:6px">History</h1>
+    <p class="muted">{{ page.paginator.count }} completed session{{ page.paginator.count|pluralize }}</p>
+  </div>
+  <div class="card table-box" style="padding:0">
+    <table>
+      <thead><tr><th>When</th><th>Mode</th><th class="num">Duration</th><th class="num">Score</th><th class="num">Attempted</th><th class="num">Accuracy</th><th class="num">Avg time</th><th></th></tr></thead>
+      <tbody>
+      {% for s in page %}
+        <tr>
+          <td class="mono muted">{{ s.started_at|date:"D d M Y, H:i" }}</td>
+          <td><a href="{% url 'results' s.pk %}">{{ s.label }}</a></td>
+          <td class="num">{{ s.duration_s }}s</td>
+          <td class="num" style="font-weight:700">{{ s.score }}</td>
+          <td class="num">{{ s.attempted }}</td>
+          <td class="num">{{ s.accuracy }}%</td>
+          <td class="num">{{ s.avg_time_ms|secs }}</td>
+          <td>{% if not s.is_valid %}<span class="tag down" title="{{ s.flags|join:', ' }}">flagged</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="muted">No sessions yet. <a class="accent" href="{% url 'sprint_setup' %}">Start a sprint →</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.paginator.num_pages > 1 %}
+  <nav class="row" style="gap:10px;align-items:center" aria-label="Pages">
+    {% if page.has_previous %}<a class="btn" href="?page={{ page.previous_page_number }}">← Newer</a>{% endif %}
+    <span class="muted mono">page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn" href="?page={{ page.next_page_number }}">Older →</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

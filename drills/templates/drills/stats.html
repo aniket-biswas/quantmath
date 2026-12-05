@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% load qm %}
+{% block title %}Stats{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page">
+  <section style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px">
+    <div>
+      <p class="label">Performance analysis</p>
+      <h1 style="font-size:34px;margin-top:6px">Your stats</h1>
+      <p class="muted" style="margin:4px 0 0">{{ st.sessions }} sprints · {{ st.total }} answers · {% if st.overall_acc is not None %}{{ st.overall_acc }}% accuracy{% else %}no data yet{% endif %}</p>
+    </div>
+    <nav class="choice-row" aria-label="Time range">
+      <a class="choice" href="?days=7"><span {% if st.days == 7 %}style="border-color:var(--accent);color:var(--text)"{% endif %}>7 days</span></a>
+      <a class="choice" href="?days=30"><span {% if st.days == 30 %}style="border-color:var(--accent);color:var(--text)"{% endif %}>30 days</span></a>
+      <a class="choice" href="?days=90"><span {% if st.days == 90 %}style="border-color:var(--accent);color:var(--text)"{% endif %}>90 days</span></a>
+    </nav>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="font-size:20px">What to work on</h2>
+    <div class="grid wide">
+      {% for s in st.suggestions %}
+      <div class="card sugg sugg-{{ s.kind }}">
+        <p class="label">{% if s.kind == "gap" %}Concept gap{% elif s.kind == "weak" %}Weak skill{% elif s.kind == "error" %}Error pattern{% elif s.kind == "pace" %}Speed vs accuracy{% elif s.kind == "stamina" %}Stamina{% elif s.kind == "good" %}Progress{% else %}Getting started{% endif %}</p>
+        <h3 style="font-size:17px;margin:6px 0">{{ s.title }}</h3>
+        <p class="muted" style="margin:0 0 12px;font-size:14px">{{ s.body }}</p>
+        {% if s.links %}<div class="row" style="gap:8px">{% for label, url in s.links %}<a class="btn{% if forloop.last %} primary{% endif %}" style="min-height:36px;padding:7px 12px;font-size:13px" href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if st.daily.labels %}
+  <section class="row" style="gap:20px">
+    <div class="card" style="flex:1 1 480px;min-width:0">
+      <h2 style="font-size:17px">Speed over time</h2>
+      <p class="muted" style="font-size:13px;margin:2px 0 10px">Correct answers per minute, per day (works across 60/120/180 s sprints)</p>
+      <div style="position:relative;height:240px"><canvas id="cpm" role="img" aria-label="Correct answers per minute by day"></canvas></div>
+    </div>
+    <div class="card" style="flex:1 1 480px;min-width:0">
+      <h2 style="font-size:17px">Median time vs target</h2>
+      <p class="muted" style="font-size:13px;margin:2px 0 10px">Seconds per correct answer, skills with 8+ attempts</p>
+      <div style="position:relative;height:240px"><canvas id="skillchart" role="img" aria-label="Median time compared with target per skill"></canvas></div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if st.skills %}
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="font-size:20px">Skills</h2>
+    <div class="card table-box" style="padding:0">
+      <table>
+        <thead><tr><th>Skill</th><th class="num">Attempts</th><th class="num">Accuracy</th><th class="num">Median</th><th class="num">Target</th><th class="num" title="Median time last 7 days vs the rest of the period. ▼ green = faster">Speed 7d</th><th class="num">Mastery</th><th>Top mistake</th><th></th></tr></thead>
+        <tbody>
+        {% for k in st.skills %}
+          <tr>
+            <td>{{ k.name }}{% if not k.enough %} <span class="muted" style="font-size:12px">(needs 8+)</span>{% endif %}</td>
+            <td class="num">{{ k.n }}</td>
+            <td class="num">{{ k.accuracy }}%</td>
+            <td class="num">{{ k.median_ms|secs }}</td>
+            <td class="num muted">{{ k.target_ms|secs }}</td>
+            <td class="num">{% if k.trend_pct is None %}<span class="muted">—</span>{% elif k.trend_pct < 0 %}<span class="up">▼ {{ k.trend_pct|absval }}%</span>{% elif k.trend_pct > 0 %}<span class="down">▲ {{ k.trend_pct }}%</span>{% else %}<span class="muted">flat</span>{% endif %}</td>
+            <td class="num"><span class="{% if k.enough and k.mastery < 70 %}accent{% endif %}">{{ k.mastery }}</span>
+              <div class="bar" style="width:70px;display:inline-block;margin-left:8px;vertical-align:middle"><div class="{% if k.enough and k.mastery < 70 %}hot{% endif %}" style="width:{{ k.mastery }}%"></div></div></td>
+            <td class="muted" style="font-size:13px">{{ k.top_error|default:"—" }}</td>
+            <td style="white-space:nowrap"><a class="accent" href="{{ k.drill_url }}" style="font-size:13px">Drill</a>{% if k.techniques %} · <a class="accent" href="{% url 'learn_detail' k.techniques.0.slug %}" style="font-size:13px">Learn</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="font-size:13px;margin:0">Mastery = accuracy × speed (target ÷ your median, capped at 1). Below 70 counts as weak.</p>
+  </section>
+  {% endif %}
+
+  <section class="row" style="gap:20px;align-items:stretch">
+    <div class="card" style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
+      <h2 style="font-size:17px">Error patterns</h2>
+      {% for e in st.errors %}
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px">
+          <span>{{ e.label }}</span><span class="mono muted">{{ e.count }} · {{ e.pct }}%</span>
+        </div>
+        <div class="bar"><div class="{% if forloop.first %}hot{% endif %}" style="width:{{ e.pct }}%"></div></div>
+        {% if e.fix %}<p class="muted" style="font-size:13px;margin:0">{{ e.fix }}{% if e.technique %} <a class="accent" href="{% url 'learn_detail' e.technique.slug %}">{{ e.technique.title }} →</a>{% endif %}</p>{% endif %}
+      </div>
+      {% empty %}
+      <p class="muted" style="margin:0">No wrong answers recorded in this period.</p>
+      {% endfor %}
+      {% if st.skips %}<p class="muted" style="font-size:13px;margin:0">Plus {{ st.skips }} skipped with nothing typed.</p>{% endif %}
+    </div>
+
+    <div class="card" style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <h2 style="font-size:17px">Stamina</h2>
+      {% if st.fatigue %}
+      <p class="muted" style="font-size:13px;margin:0">First half vs second half of each sprint</p>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        <div class="stat"><div class="k">First half</div><div class="v" style="font-size:24px">{{ st.fatigue.first_ms|secs }}</div><div class="d muted">{{ st.fatigue.first_acc }}% accuracy</div></div>
+        <div class="stat"><div class="k">Second half</div><div class="v" style="font-size:24px">{{ st.fatigue.second_ms|secs }}</div><div class="d muted">{{ st.fatigue.second_acc }}% accuracy</div></div>
+      </div>
+      <p style="margin:0;font-size:14px">{% if st.fatigue.slowdown_pct >= 15 %}<span class="accent">You slow down {{ st.fatigue.slowdown_pct }}% late in a sprint.</span> Longer sprints will build stamina.{% elif st.fatigue.slowdown_pct <= -5 %}<span class="up">You speed up as you warm in.</span> A 30-second warm-up before tests may help.{% else %}<span class="up">Steady pace</span> from start to finish.{% endif %}</p>
+      {% else %}
+      <p class="muted" style="margin:0">Needs a few more sprints to compare early and late answers.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="font-size:20px">Concept map</h2>
+    <p class="muted" style="margin:0;font-size:14px">Each skill builds on the ones listed under it. A weak skill whose foundation is also weak points to the real gap.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">
+      {% for col in st.concept_map %}
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <p class="label"><b class="mono">{{ col.sym }}</b> {{ col.label }}</p>
+        {% for n in col.nodes %}
+        <a class="node node-{{ n.state }}" href="{{ n.drill_url }}">
+          <span style="display:flex;justify-content:space-between;gap:8px"><span>{{ n.name }}</span><span class="mono">{% if n.mastery is not None %}{{ n.mastery }}{% else %}—{% endif %}</span></span>
+          {% if n.prereqs %}<span class="muted" style="font-size:12px">builds on {{ n.prereqs|join:", " }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="muted" style="font-size:12px;margin:0"><span class="accent">■</span> weak (mastery under 70) · <span class="up">■</span> solid · <span>■</span> not enough data</p>
+  </section>
+</div>
+{{ st.daily|json_script:"daily" }}
+{{ st.skill_chart|json_script:"skillchart-data" }}
+{% endblock %}
+{% block scripts %}
+<script>
+window.addEventListener("load", function () {
+  if (!window.Chart) return;
+  const grid = "#1F242B", tick = { color: "#9AA1AB", font: { family: "JetBrains Mono" } };
+  const daily = JSON.parse(document.getElementById("daily").textContent);
+  const sc = JSON.parse(document.getElementById("skillchart-data").textContent);
+  const cpm = document.getElementById("cpm");
+  if (cpm) new Chart(cpm, {
+    type: "line",
+    data: { labels: daily.labels, datasets: [{ label: "Correct / min", data: daily.cpm, borderColor: "#F5A524", backgroundColor: "#F5A524", borderWidth: 2.5, pointRadius: 3, tension: 0.2 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { ticks: tick, grid: { color: grid } }, y: { ticks: tick, grid: { color: grid } } } }
+  });
+  const sk = document.getElementById("skillchart");
+  if (sk) new Chart(sk, {
+    type: "bar",
+    data: { labels: sc.labels, datasets: [
+      { label: "Your median (s)", data: sc.median, backgroundColor: "#F5A524", borderRadius: 3 },
+      { label: "Target (s)", data: sc.target, backgroundColor: "#4B5563", borderRadius: 3 } ] },
+    options: { indexAxis: "y", maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: "#9AA1AB" } } },
+      scales: { x: { ticks: tick, grid: { color: grid } }, y: { ticks: { color: "#C9CED6" }, grid: { display: false } } } }
+  });
+});
+</script>
+{% endblock %}

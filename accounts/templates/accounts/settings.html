@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page" style="max-width:720px">
+  <div>
+    <p class="label">Account</p>
+    <h1 style="font-size:34px;margin-top:6px">Settings</h1>
+  </div>
+
+  <section class="card">
+    <h2 style="font-size:17px;margin-bottom:12px">Privacy</h2>
+    <form method="post">
+      {% csrf_token %}
+      <label class="choice" style="display:inline-block;margin-bottom:16px">
+        <input type="checkbox" name="public_profile" {% if form.public_profile.value %}checked{% endif %}>
+        <span>{{ form.public_profile.label }}</span>
+      </label>
+      <p class="muted" style="font-size:13px;margin:0 0 16px">Turned off, you won't appear on leaderboards and your profile page is visible only to you.</p>
+      <button class="btn primary" type="submit">Save</button>
+    </form>
+  </section>
+
+  <section class="card" style="display:flex;flex-direction:column;gap:10px">
+    <h2 style="font-size:17px">Sign-in</h2>
+    <p class="muted" style="margin:0">Signed in as <b>{{ user.username }}</b> ({{ user.email }}).</p>
+    <div class="row" style="gap:10px">
+      <a class="btn" href="{% url 'account_change_password' %}">Change password</a>
+      <a class="btn" href="{% url 'account_email' %}">Email addresses</a>
+      <a class="btn" href="{% url 'socialaccount_connections' %}">Connected accounts</a>
+    </div>
+  </section>
+
+  <section class="card" style="border-color:rgba(248,113,113,0.5)">
+    <h2 style="font-size:17px;margin-bottom:8px">Delete account</h2>
+    <p class="muted" style="margin:0 0 14px">Permanently deletes your account and every session, answer and score. This can't be undone.</p>
+    <form method="post" action="{% url 'delete_account' %}">
+      {% csrf_token %}
+      <div class="field">{{ delete_form.confirm.label_tag }}{{ delete_form.confirm }}{{ delete_form.confirm.errors }}</div>
+      <button class="btn" type="submit" style="border-color:var(--down);color:var(--down)">Delete my account</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

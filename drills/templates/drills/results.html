@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load qm %}
+{% block title %}Results{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page">
+  <section class="row" style="align-items:stretch">
+    <div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:8px">
+      <span class="label">{% if r.is_test %}Test complete{% else %}Complete{% endif %} · {{ s.label }}</span>
+      <h1 class="big">{{ s.score }}</h1>
+      <div class="row" style="gap:8px;margin-top:6px">
+        {% if r.is_best %}<span class="btn primary" style="min-height:0;padding:6px 10px;font-size:13px;cursor:default">New personal best · prev {{ r.prev_best }}</span>
+        {% elif r.prev_best is not None %}<span class="pill">best {{ r.prev_best }}</span>{% endif %}
+        {% if r.delta_vs_avg is not None %}<span class="pill {% if r.delta_vs_avg >= 0 %}up{% else %}down{% endif %}">{% if r.delta_vs_avg >= 0 %}▲{% else %}▼{% endif %} {{ r.delta_vs_avg|signed }} vs 10-run avg</span>{% endif %}
+        {% if not s.is_valid %}<span class="pill down" title="{{ s.flags|join:', ' }}">Not eligible for leaderboards</span>{% endif %}
+      </div>
+    </div>
+    <div class="grid" style="flex:999 1 480px;min-width:0;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px">
+      {% if game %}
+      <div class="card stat"><div class="k">P&amp;L</div><div class="v {% if game.pnl >= 0 %}up{% else %}down{% endif %}">{{ game.pnl|floatformat:"-2" }}</div><div class="d muted">settled at {{ game.total }}</div></div>
+      <div class="card stat"><div class="k">Quotes centred on fair value</div><div class="v">{{ game.centred_pct }}%</div><div class="d muted">avg spread {{ game.avg_width }}</div></div>
+      <div class="card stat"><div class="k">Trades</div><div class="v">{{ game.n_trades }}</div><div class="d muted">picked off by informed bot: {{ game.picked_off }}</div></div>
+      {% elif r.is_test %}
+      <div class="card stat"><div class="k">Correct</div><div class="v up">{{ r.correct }}</div><div class="d muted">of {{ r.count }}</div></div>
+      <div class="card stat"><div class="k">Wrong</div><div class="v down">{{ r.wrong }}</div><div class="d muted">{% if s.config.negative %}−{{ r.wrong }} points{% elif s.mode_spec.style == "solve" %}see solutions below{% else %}no penalty{% endif %}</div></div>
+      <div class="card stat"><div class="k">Skipped / not reached</div><div class="v">{{ r.skipped }} / {{ r.unanswered }}</div><div class="d muted">avg {{ s.avg_time_ms|secs }} per question{% if r.hints %} · {{ r.hints }} hint{{ r.hints|pluralize }}{% endif %}</div></div>
+      {% else %}
+      <div class="card stat"><div class="k">Attempted</div><div class="v">{{ s.attempted }}</div><div class="d muted">{{ r.skipped }} skipped</div></div>
+      <div class="card stat"><div class="k">Accuracy</div><div class="v">{{ s.accuracy }}%</div><div class="d muted">{{ s.score }} of {{ s.attempted }}</div></div>
+      <div class="card stat"><div class="k">Avg time</div><div class="v">{{ s.avg_time_ms|secs }}</div><div class="d muted">median {{ r.median_ms|secs }}</div></div>
+      <div class="card stat"><div class="k">Fastest</div><div class="v">{% if r.fastest %}{{ r.fastest.time_ms|secs }}{% else %}—{% endif %}</div><div class="d muted">{{ r.fastest.prompt|default:"" }}</div></div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if game %}
+  <section class="card" style="padding:0">
+    <div style="padding:18px 20px;border-bottom:1px solid var(--line)"><h2 style="font-size:17px">Round by round</h2></div>
+    <div class="table-box"><table>
+      <thead><tr><th>Round</th><th class="num">Your market</th><th class="num">Fair value</th><th>What happened</th><th class="num">Die revealed</th><th class="num">Trade P&amp;L</th></tr></thead>
+      <tbody>
+      {% for h in trades %}
+      <tr>
+        <td class="mono">{{ h.round }}</td>
+        <td class="num">{{ h.bid|floatformat:"-1" }} / {{ h.ask|floatformat:"-1" }}</td>
+        <td class="num {% if not h.centred %}down{% endif %}">{{ h.fair|floatformat:"-1" }}{% if not h.centred %} ✗{% endif %}</td>
+        <td style="font-size:14px">{{ h.text }}{% if h.informed and h.size %} <span class="accent">(informed bot)</span>{% endif %}</td>
+        <td class="num">{{ h.revealed }}</td>
+        <td class="num {% if h.trade_pnl > 0 %}up{% elif h.trade_pnl < 0 %}down{% endif %}">{% if h.size %}{{ h.trade_pnl|floatformat:"-2" }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <h2 style="font-size:17px;margin-bottom:8px">Lessons</h2>
+    <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">{% for l in lessons %}<li>{{ l }}</li>{% endfor %}</ul>
+    <p style="margin:12px 0 0"><a class="accent" href="{% url 'learn_detail' 'market-making' %}">Making a market →</a></p>
+  </section>
+  {% endif %}
+
+  <section class="row" style="gap:20px">
+    <div class="card" style="flex:999 1 560px;min-width:0">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+        <h2 style="font-size:17px">Score history</h2>
+        <span class="muted" style="font-size:13px">Last {{ r.history_scores|length }} sessions with these settings</span>
+      </div>
+      <div style="position:relative;height:240px;margin-top:12px"><canvas id="history" role="img" aria-label="Score history chart"></canvas></div>
+    </div>
+    <div class="card" style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:14px">
+      <h2 style="font-size:17px">By topic</h2>
+      {% for b in r.breakdown %}
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px">
+          <span><b class="mono" style="display:inline-block;min-width:30px">{{ b.sym }}</b>{{ b.name }}</span>
+          <span class="mono muted">{{ b.correct }}/{{ b.count }} · <span class="{% if b.is_slowest %}accent{% endif %}">{{ b.avg_ms|secs }}</span></span>
+        </div>
+        <div class="bar"><div class="{% if b.is_slowest %}hot{% endif %}" style="width:{{ b.bar }}%"></div></div>
+      </div>
+      {% empty %}<p class="muted">No answers recorded.</p>{% endfor %}
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Bar length = average seconds per question.</p>
+    </div>
+  </section>
+
+  {% if not game %}
+  <section class="card" style="padding:0">
+    <div style="padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <h2 style="font-size:17px">{% if s.mode_spec.style == "solve" %}Problems &amp; solutions{% else %}Missed &amp; slow{% endif %}</h2>
+      <span class="muted" style="font-size:13px">Each one comes with a shortcut</span>
+    </div>
+    {% for q in r.review %}
+    <div class="review-row">
+      <span class="q{% if q.prompt|length > 40 %} long{% endif %}">{{ q.prompt }} <span class="muted mono">= {{ q.answer }}</span></span>
+      <span class="t"><span class="tag {% if q.kind == 'wrong' %}down{% elif q.kind == 'ok' %}up{% else %}accent{% endif %}">{{ q.tag }}</span>{% if q.given and q.kind == 'wrong' %} <span class="mono muted" style="font-size:12px">you: {{ q.given }}</span>{% endif %}</span>
+      <span class="tip">{% if q.solution %}<span class="muted">Solution:</span> {{ q.solution }}{% elif q.trick %}<span class="muted">Shortcut:</span> <span class="mono">{{ q.trick }}</span>{% endif %}
+        {% if q.technique %}<a class="accent" style="margin-left:8px;font-size:13px;white-space:nowrap" href="{% url 'learn_detail' q.technique.slug %}">{{ q.technique.title }} →</a>{% endif %}</span>
+    </div>
+    {% empty %}
+    <div class="review-row muted">Nothing missed and nothing slow. Try a harder preset.</div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="row" style="gap:12px">
+    <form method="post" action="{% url 'again' s.pk %}">
+      {% csrf_token %}
+      <button class="btn primary" type="submit" autofocus>Run again</button>
+    </form>
+    {% if s.mode == "focus" %}<a class="btn" href="{% url 'focus' s.config.skill %}">Change settings</a>
+    {% elif s.mode == "daily" %}<a class="btn" href="{% url 'daily' %}">See today's mix</a>
+    {% elif s.mode == "sprint" %}<a class="btn" href="{% url 'sprint_setup' %}">Change settings</a>
+    {% else %}<a class="btn" href="{% url 'mode_setup' s.mode %}">Change settings</a>{% endif %}
+    <a class="btn ghost" href="{% url 'home' %}">Back to home</a>
+  </section>
+</div>
+{{ r.history_labels|json_script:"h-labels" }}
+{{ r.history_scores|json_script:"h-scores" }}
+{% endblock %}
+{% block scripts %}
+<script>
+window.addEventListener("load", function () {
+  if (!window.Chart) return;
+  const labels = JSON.parse(document.getElementById("h-labels").textContent);
+  const scores = JSON.parse(document.getElementById("h-scores").textContent);
+  new Chart(document.getElementById("history"), {
+    type: "line",
+    data: { labels: labels, datasets: [{ data: scores, borderColor: "#F5A524", backgroundColor: "#F5A524", borderWidth: 2.5, pointRadius: 3, tension: 0.2 }] },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#9AA1AB", font: { family: "JetBrains Mono" } }, grid: { color: "#1F242B" } },
+        y: { beginAtZero: false, ticks: { color: "#9AA1AB", font: { family: "JetBrains Mono" }, precision: 0 }, grid: { color: "#1F242B" } }
+      }
+    }
+  });
+});
+</script>
+{% endblock %}

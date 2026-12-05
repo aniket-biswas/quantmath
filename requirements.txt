@@ -1,0 +1,7 @@
+Django>=6.1,<6.2
+python-dotenv>=1.0
+django-allauth[socialaccount]>=65.13,<66
+dj-database-url>=3.0
+whitenoise>=6.9
+gunicorn>=23.0
+psycopg[binary]>=3.2

@@ -1,0 +1,59 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}QuantMath{% endblock %} · QuantMath</title>
+  <meta name="description" content="QuantMath: speed maths, probability and market-making practice for trading and quant interviews.">
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/quantmath.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% block nav %}
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="{% url 'home' %}">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2.2" aria-hidden="true"><path d="M3 17l5-6 4 4 8-10"/><path d="M15 5h5v5"/></svg>
+      QUANT<b>MATH</b>
+    </a>
+    {% if user.is_authenticated %}
+    <nav class="nav-links" aria-label="Main">
+      <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}on{% endif %}">Home</a>
+      <a href="{% url 'daily' %}" class="{% if request.resolver_match.url_name == 'daily' %}on{% endif %}">Daily</a>
+      <a href="{% url 'sprint_setup' %}" class="{% if request.resolver_match.url_name == 'sprint_setup' or request.resolver_match.url_name == 'mode_setup' %}on{% endif %}">Practice</a>
+      <a href="{% url 'stats' %}" class="{% if request.resolver_match.url_name == 'stats' %}on{% endif %}">Stats</a>
+      <a href="{% url 'learn' %}" class="{% if request.resolver_match.url_name == 'learn' or request.resolver_match.url_name == 'learn_detail' %}on{% endif %}">Learn</a>
+      <a href="{% url 'history' %}" class="{% if request.resolver_match.url_name == 'history' %}on{% endif %}">History</a>
+      <a href="{% url 'leaderboard' %}" class="{% if request.resolver_match.url_name == 'leaderboard' %}on{% endif %}">Leaderboard</a>
+    </nav>
+    <div class="nav-right">
+      <a class="muted" href="{% url 'profile' user.username %}">{{ user.username }}</a>
+      <a class="muted" href="{% url 'settings' %}" aria-label="Settings">Settings</a>
+      <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button class="btn ghost" type="submit">Log out</button></form>
+    </div>
+    {% else %}
+    <nav class="nav-links" aria-label="Main">
+      <a href="{% url 'learn' %}">Learn</a>
+      <a href="{% url 'leaderboard' %}">Leaderboard</a>
+    </nav>
+    <div class="nav-right">
+      <a class="btn ghost" href="{% url 'account_login' %}">Log in</a>
+      <a class="btn primary" href="{% url 'account_signup' %}">Sign up</a>
+    </div>
+    {% endif %}
+  </div>
+</header>
+{% if messages %}
+<div class="wrap" role="status">{% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}</div>
+{% endif %}
+{% endblock %}
+{% block body %}
+<main class="wrap">{% block content %}{% endblock %}</main>
+<footer class="wrap site-foot"><span>QuantMath</span><a href="{% url 'learn' %}">Learn</a><a href="{% url 'leaderboard' %}">Leaderboard</a><a href="{% url 'privacy' %}">Privacy</a></footer>
+{% endblock %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

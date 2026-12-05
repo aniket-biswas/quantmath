@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ spec.name }}{% endblock %}
+{% block nav %}{% endblock %}
+{% block body %}
+<div class="play">
+  <div class="timebar" role="progressbar" aria-label="Time remaining" aria-valuemin="0" aria-valuemax="100"><div id="timebar"></div></div>
+
+  <header class="play-head">
+    <div style="display:flex;align-items:center;gap:14px">
+      <a href="{% url 'home' %}" class="btn" aria-label="Quit to home" style="width:44px;padding:0;justify-content:center">✕</a>
+      <div>
+        <div style="font-weight:600">{{ spec.name }}</div>
+        <div class="mono muted" style="font-size:12px">{{ session.label }}{% if spec.style != "solve" %} · {{ session.duration_s }}s{% endif %}</div>
+      </div>
+    </div>
+    <div class="mono" style="display:flex;gap:32px">
+      {% if count %}<div style="text-align:right"><div class="label">Question</div><div id="progress" style="font-size:28px;font-weight:700">1 / {{ count }}</div></div>{% endif %}
+      <div style="text-align:right"><div class="label">{% if spec.style == "auto" or spec.style == "solve" %}Correct{% else %}Answered{% endif %}</div><div id="score" style="font-size:28px;font-weight:700">0</div></div>
+      <div style="text-align:right"><div class="label">{% if spec.style == "solve" %}Elapsed{% else %}Time{% endif %}</div><div id="clock" class="accent" style="font-size:28px;font-weight:700">0:00</div></div>
+    </div>
+  </header>
+
+  <main class="play-main">
+    <div id="feedback" class="feedback" aria-live="polite"></div>
+    <div id="question" class="question" aria-live="polite">…</div>
+    {% if spec.style == "solve" %}
+      <div class="solve-box">
+        <label for="answer" class="label">Your answer{% if session.mode == "fermi" %} (a number; within ×3 counts){% elif session.mode == "probability" %} (fraction like 5/36, or a decimal){% endif %}</label>
+        <div class="row" style="gap:10px;align-items:center">
+          <input id="answer" class="answer small" type="text" inputmode="{{ spec.inputmode }}" autocomplete="off" autofocus>
+          <button id="check-btn" class="btn primary" type="button">Check</button>
+          <button id="idk-btn" class="btn ghost" type="button">Show answer</button>
+          <button id="hint-btn" class="btn" type="button">Hint</button>
+        </div>
+        <p id="hint" class="hint" hidden></p>
+        <div id="panel" class="panel" hidden aria-live="polite"></div>
+      </div>
+      <div class="hints"><span><kbd>Enter</kbd> check / next</span><span><kbd>Esc</kbd> finish now</span><span>untimed: take your time</span></div>
+    {% elif spec.style == "mcq" %}
+      <div id="options" class="options" role="group" aria-label="Answer options"></div>
+      <div class="hints">
+        <span><kbd>1</kbd>–<kbd>4</kbd> answer</span>
+        <span><kbd>Space</kbd> skip</span>
+        <span><kbd>Esc</kbd> end test</span>
+        {% if negative %}<span class="accent">−1 per wrong answer</span>{% endif %}
+      </div>
+    {% else %}
+      <label for="answer" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Your answer</label>
+      <input id="answer" class="answer" type="text" inputmode="{{ spec.inputmode }}" autocomplete="off" autofocus>
+      <div class="hints">
+        {% if spec.style == "auto" %}<span>Auto-submits when correct</span><span><kbd>Enter</kbd> skip</span>
+        {% else %}<span><kbd>Enter</kbd> answer (empty = skip)</span>{% endif %}
+        <span><kbd>Esc</kbd> end early</span>
+        <span><kbd>Tab</kbd> restart</span>
+        {% if session.mode == "estimate" %}<span class="accent">within ±5% counts</span>{% endif %}
+        {% if session.mode == "fdp" or session.mode == "daily" or session.mode == "focus" %}<span>fractions like 3/8 accepted</span>{% endif %}
+      </div>
+    {% endif %}
+    {% if spec.style != "mcq" %}
+    <div id="keypad" class="keypad" hidden aria-label="Number pad">
+      {% for k in "789456123" %}<button type="button" data-k="{{ k }}">{{ k }}</button>{% if forloop.counter|divisibleby:3 %}{% if forloop.counter == 3 %}<button type="button" data-k="back" aria-label="Delete">⌫</button>{% elif forloop.counter == 6 %}<button type="button" data-k="-">−</button>{% else %}<button type="button" data-k="/">/</button>{% endif %}{% endif %}{% endfor %}
+      <button type="button" data-k="0">0</button><button type="button" data-k=".">.</button>
+      <button type="button" class="wide go" data-k="enter">{% if spec.style == "auto" %}Skip{% elif spec.style == "solve" %}Check / Next{% else %}Enter{% endif %}</button>
+    </div>
+    {% else %}
+    <button id="skip-btn" type="button" class="btn ghost">Skip</button>
+    {% endif %}
+  </main>
+
+  {% if spec.style == "auto" %}
+  <footer style="max-width:1200px;width:100%;margin:0 auto;padding:18px 24px 26px;border-top:1px solid #1A1E24">
+    <div class="label" style="margin-bottom:10px">Last answers</div>
+    <div id="ticker" class="ticker"></div>
+  </footer>
+  {% endif %}
+</div>
+
+<div id="overlay" class="overlay" role="status">Saving your results…</div>
+<form id="again" method="post" action="{% url 'again' session.pk %}" hidden>{% csrf_token %}</form>
+
+{{ payload|json_script:"questions" }}
+<script>
+  window.RUN = {
+    style: "{{ spec.style }}",
+    duration: {{ session.duration_s }},
+    count: {{ count }},
+    submitUrl: "{% url 'submit' session.pk %}",
+    csrf: "{{ csrf_token }}"
+  };
+</script>
+<script src="{% static 'js/runner.js' %}"></script>
+{% endblock %}

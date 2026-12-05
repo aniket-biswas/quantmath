@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ person.username }}{% endblock %}
+{% block content %}
+<div class="page">
+  <section style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px">
+    <div>
+      <p class="label">Player</p>
+      <h1 style="font-size:36px;margin-top:6px">{{ person.username }}</h1>
+      <p class="muted" style="margin:4px 0 0">Practising since {{ person.date_joined|date:"M Y" }}{% if not person.public_profile %} · <span class="accent">private profile (only you can see this)</span>{% endif %}</p>
+    </div>
+    {% if is_me %}<a class="btn" href="{% url 'settings' %}">Settings</a>{% endif %}
+  </section>
+
+  <section class="grid">
+    <div class="card stat"><div class="k">Current streak</div><div class="v">{{ p.streak }}</div><div class="d muted">days</div></div>
+    <div class="card stat"><div class="k">Active days</div><div class="v">{{ p.active_days }}</div></div>
+    <div class="card stat"><div class="k">Sessions</div><div class="v">{{ p.sessions }}</div></div>
+    <div class="card stat"><div class="k">Questions answered</div><div class="v">{{ p.answered }}</div></div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="font-size:20px">Personal bests</h2>
+    <div class="card table-box" style="padding:0">
+      <table>
+        <thead><tr><th>Board</th><th>Settings</th><th class="num">Best</th><th class="num">All-time rank</th></tr></thead>
+        <tbody>
+        {% for b in p.boards %}
+          <tr>
+            <td><a href="{% url 'leaderboard' %}?board={{ b.key }}&period=all">{{ b.name }}</a></td>
+            <td class="muted" style="font-size:13px">{{ b.detail }}</td>
+            <td class="num" style="font-weight:700">{{ b.best|default:"—" }}</td>
+            <td class="num">{% if b.rank %}#{{ b.rank }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <h2 style="font-size:20px">Recent activity</h2>
+    <div class="card table-box" style="padding:0">
+      <table>
+        <thead><tr><th>When</th><th>Mode</th><th class="num">Score</th><th class="num">Accuracy</th></tr></thead>
+        <tbody>
+        {% for s in p.recent %}
+          <tr>
+            <td class="mono muted">{{ s.started_at|date:"d M, H:i" }}</td>
+            <td>{% if is_me %}<a href="{% url 'results' s.pk %}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}</td>
+            <td class="num" style="font-weight:700">{{ s.score }}</td>
+            <td class="num">{{ s.accuracy }}%</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="muted">No sessions yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

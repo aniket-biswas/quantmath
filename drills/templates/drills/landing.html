@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Speed math for trading interviews{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="label">Speed math · probability · market making</p>
+  <h1>Train the math that trading interviews test.</h1>
+  <p>Timed mental-math sprints, an 80-in-8 test, probability with worked solutions and a market-making game. Every answer is tracked, so QuantMath can show your weak areas and the shortcut that fixes them.</p>
+  <div class="row" style="gap:12px">
+    <a class="btn primary" href="{% url 'account_signup' %}">Create a free account</a>
+    <a class="btn" href="{% url 'account_login' %}">Log in</a>
+  </div>
+</section>
+<section class="grid wide" style="padding-bottom:64px">
+  <div class="card"><p class="label">Drill</p><h3 style="margin-top:8px">Speed Sprint</h3><p class="muted">Zetamac-style arithmetic that moves on the moment you type the right answer.</p></div>
+  <div class="card"><p class="label">Analyse</p><h3 style="margin-top:8px">Weak areas &amp; gaps</h3><p class="muted">Mastery per skill, error patterns and the underlying concept that's slowing you down.</p></div>
+  <div class="card"><p class="label">Improve</p><h3 style="margin-top:8px">Shortcut for every miss</h3><p class="muted">Each missed or slow question comes back with a mental-math trick for it.</p></div>
+</section>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Learn{% endblock %}
+{% block content %}
+<div class="page">
+  <div>
+    <p class="label">Techniques</p>
+    <h1 style="font-size:34px;margin-top:6px">Learn the shortcuts</h1>
+    <p class="muted" style="max-width:640px">Short, practical methods for faster mental maths. Each card has worked examples and a drill to lock it in.{% if has_weak %} Cards marked <span class="accent">for you</span> target your current weak skills.{% endif %}</p>
+  </div>
+  <div class="grid wide">
+    {% for c in cards %}
+    <a class="card{% if c.recommended %} hl{% endif %}" href="{% url 'learn_detail' c.t.slug %}" style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+        <span class="label">{{ c.t.examples.0.expr }}</span>
+        {% if c.recommended %}<span class="pill" style="border-color:var(--accent);color:var(--accent)">for you</span>{% endif %}
+      </div>
+      <div style="font-size:19px;font-weight:600">{{ c.t.title }}</div>
+      <div class="muted" style="font-size:14px">{{ c.t.summary }}</div>
+      <div class="muted" style="font-size:12px;margin-top:auto">Helps: {{ c.skill_names|join:", " }}</div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

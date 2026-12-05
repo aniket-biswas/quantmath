@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% load qm %}
+{% block title %}{{ spec.name }}{% endblock %}
+{% block content %}
+<div class="page" style="max-width:760px">
+  <div>
+    <p class="label">{{ spec.kind }}</p>
+    <h1 style="font-size:34px;margin-top:6px">{% if skill %}{{ skill.name }}{% else %}{{ spec.name }}{% endif %}</h1>
+    <p class="muted">{% if skill %}A two-minute drill on just this skill. Target: {{ skill.target_ms|secs }} per answer.{% else %}{{ spec.blurb }}{% endif %}</p>
+  </div>
+
+  {% if spec.key == "daily" %}
+  <section class="card" style="padding:0">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--line)"><h2 style="font-size:17px">Today's mix</h2></div>
+    {% for p in plan %}
+    <div class="review-row" style="gap:12px">
+      <span style="flex:1 1 220px">{{ p.name }}</span>
+      <span class="tag {% if p.why == 'gap' or p.why == 'weak' %}accent{% elif p.why == 'review' %}up{% else %}muted{% endif %}">{% if p.why == "gap" %}root gap{% elif p.why == "starter" %}starter{% else %}{{ p.why }}{% endif %}</span>
+      <span class="mono muted" style="flex:0 0 60px;text-align:right">{% widthratio p.weight 1 100 %}%</span>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <form method="post" class="card" style="padding:24px">
+    {% csrf_token %}
+    {% if spec.key == "sprint" %}
+    <fieldset style="border:0;padding:0;margin:0 0 22px">
+      <legend class="label" style="margin-bottom:10px">Operations</legend>
+      <div class="choice-row">
+        {% for code, sym, name in ops %}
+        <label class="choice"><input type="checkbox" name="ops" value="{{ code }}" {% if code in initial.ops %}checked{% endif %}><span><b class="mono">{{ sym }}</b> {{ name }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset style="border:0;padding:0;margin:0 0 22px">
+      <legend class="label" style="margin-bottom:10px">Difficulty</legend>
+      <div class="choice-row">
+        <label class="choice"><input type="radio" name="preset" value="standard" {% if initial.preset == "standard" %}checked{% endif %}><span>Standard: 2–100 ±, 2–12 × 2–100</span></label>
+        <label class="choice"><input type="radio" name="preset" value="hard" {% if initial.preset == "hard" %}checked{% endif %}><span>Hard: 3-digit ±, 2-digit × 2-digit</span></label>
+      </div>
+    </fieldset>
+    {% endif %}
+
+    {% if spec.key == "fdp" %}
+    <fieldset style="border:0;padding:0;margin:0 0 22px">
+      <legend class="label" style="margin-bottom:10px">Topics</legend>
+      <div class="choice-row">
+        {% for code, sym, name in cats %}
+        <label class="choice"><input type="checkbox" name="cats" value="{{ code }}" {% if code in initial.cats %}checked{% endif %}><span><b class="mono">{{ sym }}</b> {{ name }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
+
+    {% if spec.key == "test80" %}
+    <fieldset style="border:0;padding:0;margin:0 0 22px">
+      <legend class="label" style="margin-bottom:10px">Scoring</legend>
+      <input type="hidden" name="negative" value="off">
+      <label class="choice"><input type="checkbox" name="negative" value="on" checked><span>Negative marking: +1 correct, −1 wrong, 0 skipped</span></label>
+    </fieldset>
+    <p class="muted" style="font-size:14px;margin:0 0 22px">Mix: whole-number arithmetic, decimals, percentages, fractions and basis points. Questions go one way only: you can't go back.</p>
+    {% endif %}
+
+    {% if spec.key == "sequences" %}
+    <p class="muted" style="font-size:14px;margin:0 0 22px">Patterns: arithmetic, geometric, second differences, interleaved, Fibonacci-style, ×k + c, squares, cubes and primes. Wrong answers count, so skip (empty Enter) if unsure.</p>
+    {% endif %}
+
+    {% if spec.key == "probability" or spec.key == "puzzles" %}
+    {% if initial.skill %}<input type="hidden" name="skill" value="{{ initial.skill }}">
+    <p style="margin:0 0 18px">Focus: <b>{{ focus_skill.name }}</b> · <a class="accent" href="{% url 'mode_setup' spec.key %}">mixed set instead</a></p>
+    {% endif %}
+    <fieldset style="border:0;padding:0;margin:0 0 22px">
+      <legend class="label" style="margin-bottom:10px">Difficulty</legend>
+      <div class="choice-row">
+        {% for val, lab in tiers %}
+        <label class="choice"><input type="radio" name="tier" value="{{ val }}" {% if initial.tier == val %}checked{% endif %}><span>{{ lab }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <p class="muted" style="font-size:14px;margin:0 0 22px">{{ initial.count }} problems, untimed. Check each answer to see a full worked solution. Hints are there if you're stuck (they're tracked, so you can see how often you needed one).</p>
+    {% endif %}
+
+    {% if spec.key == "fermi" %}
+    <p class="muted" style="font-size:14px;margin:0 0 22px">{{ initial.count }} estimates, untimed. Any answer within a factor of 3 of the model answer counts, and every solution shows the chain of assumptions.</p>
+    {% endif %}
+
+    {% if spec.key == "mm" %}
+    <fieldset style="border:0;padding:0;margin:0 0 22px">
+      <legend class="label" style="margin-bottom:10px">Hidden value</legend>
+      <div class="choice-row">
+        {% for n in "234" %}
+        <label class="choice"><input type="radio" name="dice" value="{{ n }}" {% if n == "3" %}checked{% endif %}><span>Sum of {{ n }} dice</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <ol class="muted" style="font-size:14px;margin:0 0 22px;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+      <li>Each round, quote a bid (where you'll buy) and an ask (where you'll sell).</li>
+      <li>A bot trades against you. Sometimes it has peeked at the next die.</li>
+      <li>One die is revealed after each round. Your spread limit tightens as dice are revealed.</li>
+      <li>At the end your position settles at the true sum. Score = your P&amp;L.</li>
+    </ol>
+    {% endif %}
+
+    {% if spec.key == "sprint" or spec.key == "fdp" or spec.key == "estimate" or spec.key == "focus" or spec.key == "trading" %}
+    <fieldset style="border:0;padding:0;margin:0 0 26px">
+      <legend class="label" style="margin-bottom:10px">Duration</legend>
+      <div class="choice-row">
+        {% for d in durations %}
+        <label class="choice"><input type="radio" name="duration" value="{{ d }}" {% if d == initial.duration %}checked{% endif %}><span class="mono">{{ d }}s</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% elif spec.style != "solve" and spec.style != "mm" %}
+    <p class="mono muted" style="margin:0 0 20px">{{ initial.duration }} seconds{% if initial.count %} · {{ initial.count }} questions{% endif %}</p>
+    {% endif %}
+
+    <button class="btn primary" type="submit" autofocus>Start →</button>
+  </form>
+
+  {% if technique %}<p class="muted" style="margin:0">Before you start: <a class="accent" href="{% url 'learn_detail' technique.slug %}">{{ technique.title }} →</a></p>{% endif %}
+  <p class="muted" style="font-size:13px;margin:0">
+    {% if spec.style == "solve" %}Keys: <kbd>Enter</kbd> check / next · <kbd>Esc</kbd> finish.
+    {% elif spec.style == "mm" %}Tip: fair value = revealed dice + 3.5 for each hidden die. Centre your market on it.
+    {% elif spec.style == "mcq" %}During the test: <kbd>1</kbd>–<kbd>4</kbd> answer · <kbd>Space</kbd> skip · <kbd>Esc</kbd> end.
+    {% elif spec.style == "enter" %}During the test: <kbd>Enter</kbd> answer · empty <kbd>Enter</kbd> skip · <kbd>Esc</kbd> end.
+    {% else %}During the drill: <kbd>Enter</kbd> skip · <kbd>Esc</kbd> end early · <kbd>Tab</kbd> restart.{% endif %}
+  </p>
+</div>
+{% endblock %}

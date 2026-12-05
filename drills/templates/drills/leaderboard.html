@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard{% endblock %}
+{% block content %}
+<div class="page">
+  <div>
+    <p class="label">Leaderboard</p>
+    <h1 style="font-size:34px;margin-top:6px">{{ board.1 }} <span class="muted" style="font-size:20px;font-weight:500">· {{ board.2 }}</span></h1>
+    <p class="muted" style="margin:6px 0 0">Best score per player. Only fixed settings count, and runs with impossible timings are excluded.</p>
+  </div>
+
+  <nav class="choice-row" aria-label="Boards">
+    {% for b in boards %}
+    <a class="choice" href="?board={{ b.0 }}&period={{ period }}"><span {% if b.0 == key %}style="border-color:var(--accent);color:var(--text)"{% endif %}>{{ b.1 }}{% if b.0 == "sprint-hard" %} (hard){% endif %}</span></a>
+    {% endfor %}
+  </nav>
+  <nav class="choice-row" aria-label="Period">
+    {% for k, label in periods.items %}
+    <a class="choice" href="?board={{ key }}&period={{ k }}"><span {% if k == period %}style="border-color:var(--accent);color:var(--text)"{% endif %}>{{ label }}</span></a>
+    {% endfor %}
+  </nav>
+
+  {% if me %}
+  <div class="card hl" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+    {% if not me.public %}
+      <span>You're hidden from leaderboards. <a class="accent" href="{% url 'settings' %}">Change in settings</a></span>
+    {% elif me.rank %}
+      <span>Your rank: <b class="mono accent">#{{ me.rank }}</b> with <b class="mono">{{ me.best }}</b></span>
+    {% else %}
+      <span class="muted">No qualifying run yet in this period.</span>
+    {% endif %}
+    <a class="btn primary" href="{{ play_url }}">Play this board →</a>
+  </div>
+  {% endif %}
+
+  <div class="card table-box" style="padding:0">
+    <table>
+      <thead><tr><th style="width:70px">Rank</th><th>Player</th><th class="num">Best</th><th class="num">Runs</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr {% if user.is_authenticated and r.user__username == user.username %}style="background:rgba(245,165,36,0.08)"{% endif %}>
+          <td class="mono {% if forloop.counter <= 3 %}accent{% endif %}">#{{ forloop.counter }}</td>
+          <td><a href="{% url 'profile' r.user__username %}">{{ r.user__username }}</a></td>
+          <td class="num" style="font-weight:700">{{ r.best }}</td>
+          <td class="num muted">{{ r.runs }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="muted">No scores yet for this period. Be the first: <a class="accent" href="{{ play_url }}">play now</a>.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

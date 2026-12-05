@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Market making{% endblock %}
+{% block nav %}{% endblock %}
+{% block body %}
+<div class="play">
+  <header class="play-head">
+    <div style="display:flex;align-items:center;gap:14px">
+      <a href="{% url 'home' %}" class="btn" aria-label="Quit to home" style="width:44px;padding:0;justify-content:center">✕</a>
+      <div>
+        <div style="font-weight:600">Market making</div>
+        <div class="mono muted" style="font-size:12px">Hidden value = sum of {{ state.dice }} dice · settles at the true sum</div>
+      </div>
+    </div>
+    <div class="mono" style="display:flex;gap:32px">
+      <div style="text-align:right"><div class="label">Round</div><div id="round" style="font-size:28px;font-weight:700">{{ state.round }} / {{ state.rounds }}</div></div>
+      <div style="text-align:right"><div class="label">Position</div><div id="position" style="font-size:28px;font-weight:700">{{ state.position }}</div></div>
+    </div>
+  </header>
+
+  <main class="play-main" style="justify-content:flex-start;padding-top:24px">
+    <section style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center" aria-label="Dice" id="dice"></section>
+    <p class="muted" id="fair-hint" style="margin:0;text-align:center">Revealed dice are shown; the rest are hidden. Each unknown die is worth 3.5 on average.</p>
+
+    <div class="mm-grid">
+      <form id="quote" class="card" style="display:flex;flex-direction:column;gap:14px">
+        <h2 style="font-size:17px">Your market</h2>
+        <div class="quote-row">
+          <div class="field"><label for="bid">Bid (you buy at)</label><input id="bid" class="mono" inputmode="decimal" autocomplete="off" autofocus></div>
+          <div class="field"><label for="ask">Ask (you sell at)</label><input id="ask" class="mono" inputmode="decimal" autocomplete="off"></div>
+          <button class="btn primary" type="submit">Quote</button>
+        </div>
+        <p class="muted" style="margin:0;font-size:13px">Max spread this round: <b id="maxw" class="mono">{{ state.max_width }}</b>. Half-points allowed (e.g. 9.5 / 11.5).</p>
+        <p id="error" class="down" style="margin:0;font-size:14px" role="alert"></p>
+      </form>
+      <div class="card">
+        <h2 style="font-size:17px;margin-bottom:6px">Trade log</h2>
+        <div id="log" class="mm-log" aria-live="polite"><div class="muted">No trades yet.</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+{{ state|json_script:"state" }}
+<script>
+(function () {
+  const quoteUrl = "{% url 'mm_quote' session.pk %}", csrf = "{{ csrf_token }}";
+  let state = JSON.parse(document.getElementById("state").textContent);
+  const $ = (id) => document.getElementById(id);
+  let t0 = performance.now(), busy = false;
+
+  function render() {
+    const dice = $("dice");
+    dice.innerHTML = "";
+    for (let i = 0; i < state.dice; i++) {
+      const d = document.createElement("span");
+      const shown = i < state.revealed.length;
+      d.className = "die" + (shown ? "" : " hidden");
+      d.textContent = shown ? state.revealed[i] : "?";
+      d.setAttribute("aria-label", shown ? "die showing " + state.revealed[i] : "hidden die");
+      dice.appendChild(d);
+    }
+    $("round").textContent = Math.min(state.round, state.rounds) + " / " + state.rounds;
+    $("position").textContent = (state.position > 0 ? "+" : "") + state.position;
+    $("maxw").textContent = state.max_width;
+  }
+
+  function log(text) {
+    const box = $("log");
+    if (box.firstChild && box.firstChild.classList && box.firstChild.classList.contains("muted")) box.innerHTML = "";
+    const row = document.createElement("div");
+    row.textContent = text;
+    box.prepend(row);
+  }
+
+  $("quote").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    $("error").textContent = "";
+    const bid = parseFloat($("bid").value), ask = parseFloat($("ask").value);
+    if (isNaN(bid) || isNaN(ask)) { $("error").textContent = "Enter a bid and an ask."; return; }
+    busy = true;
+    try {
+      const res = await fetch(quoteUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify({ bid: bid, ask: ask, ms: Math.round(performance.now() - t0) }),
+      });
+      const data = await res.json();
+      if (!res.ok) { $("error").textContent = data.error || "Something went wrong."; busy = false; return; }
+      if (data.redirect && !data.record) { window.location = data.redirect; return; }
+      const r = data.record;
+      log("Round " + r.round + ": you quoted " + r.bid + " / " + r.ask + ". " + data.message + " Die revealed: " + r.revealed + ".");
+      state = data.state;
+      render();
+      $("bid").value = ""; $("ask").value = "";
+      t0 = performance.now();
+      if (data.redirect) { setTimeout(() => { window.location = data.redirect; }, 1600); return; }
+      $("bid").focus();
+    } catch (err) {
+      $("error").textContent = "Couldn't reach the server. Check your connection.";
+    }
+    busy = false;
+  });
+
+  render();
+})();
+</script>
+{% endblock %}
